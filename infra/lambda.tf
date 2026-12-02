@@ -102,7 +102,7 @@ resource "aws_lambda_function" "api" {
   function_name = "scripture-journal-api-${var.env}"
   role          = aws_iam_role.lambda.arn
   handler       = "index.handler"
-  runtime       = "nodejs22.x"
+  runtime       = "nodejs24.x"
   filename      = "${path.module}/../dist/lambda.zip"
   timeout       = 90 # raised from 30s for Textract PDF extraction (polls up to 75s)
   memory_size   = 256
