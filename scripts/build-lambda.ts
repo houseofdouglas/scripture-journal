@@ -21,7 +21,7 @@ await esbuild.build({
   entryPoints: [entryPoint],
   outfile: path.join(distDir, "index.js"),
   platform: "node",
-  target: "node22",
+  target: "node24",
   format: "cjs",
   bundle: true,
   minify: false,
