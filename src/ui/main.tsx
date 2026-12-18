@@ -23,6 +23,8 @@ import { ArticleImportPage } from "./pages/ArticleImportPage";
 import { ArticleBrowserPage } from "./pages/ArticleBrowserPage";
 import { ArticleViewPage } from "./pages/ArticleViewPage";
 import { PastEntryPage } from "./pages/PastEntryPage";
+import { BooksPage } from "./pages/BooksPage";
+import { BookReaderPage } from "./pages/BookReaderPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -128,6 +130,22 @@ function AppShell() {
             element={
               <ProtectedRoute>
                 <ArticleViewPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/books"
+            element={
+              <ProtectedRoute>
+                <BooksPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/books/:bookId"
+            element={
+              <ProtectedRoute>
+                <BookReaderPage />
               </ProtectedRoute>
             }
           />
