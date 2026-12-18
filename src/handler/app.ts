@@ -32,7 +32,7 @@ export function createApp(): Hono<AppEnv> {
     "*",
     cors({
       origin: corsOrigin,
-      allowMethods: ["GET", "POST", "OPTIONS"],
+      allowMethods: ["GET", "POST", "PUT", "OPTIONS"],
       allowHeaders: ["Content-Type", "Authorization"],
       maxAge: 86400,
     })
