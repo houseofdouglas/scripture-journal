@@ -168,6 +168,52 @@ describe("NoteHistoryModal", () => {
     expect(document.activeElement).toBe(screen.getByRole("dialog"));
   });
 
+  it("links a book note to the reader paragraph instead of scrolling", async () => {
+    const user = userEvent.setup();
+    const bookId = "b".repeat(64);
+    const bookRef = `content/books/${bookId}.json`;
+    mockUseJournalEntry.mockReturnValue({
+      data: {
+        ...ENTRY,
+        contentRef: bookRef,
+        contentTitle: "Emma",
+        contentType: "book",
+        annotations: [
+          { blockId: 4, text: "First paragraph note", createdAt: ENTRY.updatedAt },
+          { blockId: 1, text: "Later note", createdAt: ENTRY.updatedAt },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    const { onClose } = renderModal({ contentType: "book" });
+
+    expect(screen.getByRole("link", { name: "¶ 5" }).getAttribute("href")).toBe(
+      `/books/${bookId}?paragraph=4`
+    );
+    expect(screen.getByRole("link", { name: "¶ 2" }).getAttribute("href")).toBe(
+      `/books/${bookId}?paragraph=1`
+    );
+    expect(screen.getByRole("link", { name: /open full entry/i }).getAttribute("href")).toBe(
+      `/books/${bookId}?paragraph=4`
+    );
+
+    await user.click(screen.getByRole("link", { name: "¶ 2" }));
+    expect(onClose).toHaveBeenCalled();
+    expect(mockScrollToBlock).not.toHaveBeenCalled();
+  });
+
+  it("keeps Open full entry on the journal entry when a book entry fails to load", () => {
+    mockUseJournalEntry.mockReturnValue({ data: null, isLoading: false, isError: true });
+
+    renderModal({ contentType: "book" });
+
+    expect(screen.getByRole("link", { name: /open full entry/i }).getAttribute("href")).toBe(
+      `/entries/${ENTRY_ID}`
+    );
+  });
+
   it("returns focus to the element that was focused before the modal opened", () => {
     mockUseJournalEntry.mockReturnValue({ data: ENTRY, isLoading: false, isError: false });
 

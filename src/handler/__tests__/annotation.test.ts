@@ -109,6 +109,78 @@ describe("POST /entries/annotate", () => {
     expect(body.error).toBe("WRITE_CONFLICT");
   });
 
+  it("returns 422 when a book contentRef is not a book key", async () => {
+    mockVerifyToken.mockResolvedValue(FAKE_PAYLOAD);
+
+    const app = buildApp();
+    const res = await req(
+      app,
+      {
+        ...VALID_BODY,
+        contentType: "book",
+        contentRef: `content/articles/${"a".repeat(64)}.json`,
+        contentTitle: "Emma",
+      },
+      "valid-token"
+    );
+
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { error: string; fields: Record<string, string> };
+    expect(body.error).toBe("VALIDATION_ERROR");
+    expect(body.fields.contentRef).toMatch(/content\/books\//);
+    expect(mockAnnotate).not.toHaveBeenCalled();
+  });
+
+  it("accepts a book note and passes it to the service", async () => {
+    mockVerifyToken.mockResolvedValue(FAKE_PAYLOAD);
+    const bookRef = `content/books/${"b".repeat(64)}.json`;
+    mockAnnotate.mockResolvedValue({
+      entryId: "2026-04-22_abc123",
+      annotation: { blockId: 0, text: "Great verse.", createdAt: "2026-04-22T10:00:00Z" },
+      noteCount: 1,
+    });
+
+    const app = buildApp();
+    const res = await req(
+      app,
+      { ...VALID_BODY, contentType: "book", contentRef: bookRef, contentTitle: "Emma", blockId: 0 },
+      "valid-token"
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockAnnotate).toHaveBeenCalledWith(
+      FAKE_PAYLOAD.sub,
+      expect.objectContaining({ contentType: "book", contentRef: bookRef, blockId: 0 })
+    );
+  });
+
+  it("still accepts an article note", async () => {
+    mockVerifyToken.mockResolvedValue(FAKE_PAYLOAD);
+    mockAnnotate.mockResolvedValue({
+      entryId: "2026-04-22_abc123",
+      annotation: { blockId: 5, text: "Great verse.", createdAt: "2026-04-22T10:00:00Z" },
+      noteCount: 1,
+    });
+
+    const app = buildApp();
+    const res = await req(
+      app,
+      {
+        ...VALID_BODY,
+        contentType: "article",
+        contentRef: "content/articles/abc.json",
+        contentTitle: "A talk",
+      },
+      "valid-token"
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockAnnotate).toHaveBeenCalledWith(
+      FAKE_PAYLOAD.sub,
+      expect.objectContaining({ contentType: "article", contentRef: "content/articles/abc.json" })
+    );
+  });
+
   it("userId comes from JWT sub, not request body", async () => {
     mockVerifyToken.mockResolvedValue(FAKE_PAYLOAD);
     mockAnnotate.mockResolvedValue({

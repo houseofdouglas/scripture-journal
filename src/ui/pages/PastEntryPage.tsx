@@ -2,25 +2,52 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useJournalEntry } from "../lib/queries/entry";
 import { blockExcerpt } from "../lib/block-excerpt";
-import { BlockKindSchema, type BlockKind } from "../../types";
+import { blockLabel } from "../lib/note-history";
+import { bookParagraphPath, bookReaderPath, titleFromBookJson } from "../lib/book-content";
+import { BlockKindSchema, type BlockKind, type ContentType } from "../../types";
+
+interface LoadedContent {
+  blockMap: Map<number, string>;
+  /** Book title from the book file. Null for scripture and articles, and when a book title cannot be read. */
+  title: string | null;
+}
 
 /** Fetch the content JSON for a given contentRef path and return a blockId→text map. */
-async function fetchBlockMap(contentRef: string, contentType: "scripture" | "article"): Promise<Map<number, string>> {
+async function fetchLoadedContent(contentRef: string, contentType: ContentType): Promise<LoadedContent> {
+  const empty: LoadedContent = { blockMap: new Map(), title: null };
   const res = await fetch(`/${contentRef}`);
-  if (!res.ok) return new Map();
-  const data = await res.json() as Record<string, unknown>;
-  const map = new Map<number, string>();
+  if (!res.ok) return empty;
+  const data = (await res.json()) as Record<string, unknown>;
+  const blockMap = new Map<number, string>();
   if (contentType === "scripture") {
     const verses = data.verses as Array<{ number: number; text: string }> | undefined;
-    verses?.forEach((v) => map.set(v.number, v.text));
-  } else {
-    const paragraphs = Array.isArray(data.paragraphs) ? (data.paragraphs as unknown[]) : [];
-    paragraphs.forEach((raw) => {
-      const p = toExcerptBlock(raw);
-      if (p) map.set(p.index, blockExcerpt(p));
-    });
+    verses?.forEach((v) => blockMap.set(v.number, v.text));
+    return { blockMap, title: null };
   }
-  return map;
+  if (contentType === "book") {
+    return bookContent(data);
+  }
+  const paragraphs = Array.isArray(data.paragraphs) ? (data.paragraphs as unknown[]) : [];
+  paragraphs.forEach((raw) => {
+    const p = toExcerptBlock(raw);
+    if (p) blockMap.set(p.index, blockExcerpt(p));
+  });
+  return { blockMap, title: null };
+}
+
+/** Paragraph text and title from a parsed book file. */
+function bookContent(data: unknown): LoadedContent {
+  const blockMap = new Map<number, string>();
+  if (typeof data !== "object" || data === null) return { blockMap, title: null };
+  const paragraphs = "paragraphs" in data && Array.isArray(data.paragraphs) ? data.paragraphs : [];
+  for (const raw of paragraphs) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const index = "index" in raw ? raw.index : undefined;
+    const text = "text" in raw ? raw.text : undefined;
+    if (typeof index !== "number" || typeof text !== "string") continue;
+    blockMap.set(index, text);
+  }
+  return { blockMap, title: titleFromBookJson(data) };
 }
 
 /**
@@ -41,12 +68,13 @@ export function PastEntryPage() {
 
   const { data: entry, isLoading, isError } = useJournalEntry(entryId);
 
-  const { data: blockMap } = useQuery({
-    queryKey: ["blockMap", entry?.contentRef],
-    queryFn: () => fetchBlockMap(entry!.contentRef, entry!.contentType),
+  const { data: loaded } = useQuery({
+    queryKey: ["blockMap", entry?.contentRef, entry?.contentType],
+    queryFn: () => fetchLoadedContent(entry!.contentRef, entry!.contentType),
     enabled: Boolean(entry),
     staleTime: Infinity,
   });
+  const blockMap = loaded?.blockMap;
 
   if (isLoading) {
     return (
@@ -68,6 +96,12 @@ export function PastEntryPage() {
   }
 
   const liveUrl = contentRefToRoute(entry.contentRef);
+  const displayTitle = entry.contentType === "book" && loaded?.title ? loaded.title : entry.contentTitle;
+  const firstBlockId = entry.annotations[0]?.blockId;
+  const contentHref =
+    entry.contentType === "book" && firstBlockId !== undefined
+      ? bookParagraphPath(entry.contentRef, firstBlockId)
+      : null;
 
   const dateLabel = (() => {
     const [yStr, mStr, dStr] = entry.date.split("-");
@@ -104,7 +138,13 @@ export function PastEntryPage() {
       </div>
 
       <h1 className="mb-4 text-xl font-semibold text-gray-700 dark:text-gray-300" style={{ fontFamily: "Georgia, serif" }}>
-        {entry.contentTitle}
+        {contentHref ? (
+          <Link to={contentHref} className="hover:underline">
+            {displayTitle}
+          </Link>
+        ) : (
+          displayTitle
+        )}
       </h1>
 
       <p className="mb-6 text-xs text-gray-400 dark:text-gray-500">
@@ -115,14 +155,23 @@ export function PastEntryPage() {
       <div className="space-y-4">
         {entry.annotations.map((annotation, i) => {
           const blockText = blockMap?.get(annotation.blockId);
-          const blockLabel = entry.contentType === "scripture"
-            ? `Verse ${annotation.blockId}`
-            : `¶ ${annotation.blockId + 1}`;
+          const label = blockLabel(entry.contentType, annotation.blockId);
+          const blockHref =
+            entry.contentType === "book"
+              ? bookParagraphPath(entry.contentRef, annotation.blockId)
+              : null;
 
           return (
             <div key={i} className="rounded-md border border-gray-100 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900">
               <div className="mb-2 text-xs text-gray-400 dark:text-gray-500">
-                {blockLabel} ·{" "}
+                {blockHref ? (
+                  <Link to={blockHref} className="hover:underline">
+                    {label}
+                  </Link>
+                ) : (
+                  label
+                )}{" "}
+                ·{" "}
                 {new Date(annotation.createdAt).toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",
@@ -155,5 +204,5 @@ function contentRefToRoute(contentRef: string): string | null {
     return `/articles/${articleMatch[1]}`;
   }
 
-  return null;
+  return bookReaderPath(contentRef);
 }

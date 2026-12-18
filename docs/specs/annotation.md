@@ -2,7 +2,7 @@
 
 **Status**: APPROVED
 **Created**: 2026-04-22
-**Last Updated**: 2026-04-22 (patch: client-supplied local date)
+**Last Updated**: 2026-12-18 (book content type)
 **Related Specs**: auth, scripture-browsing, article-import, dashboard
 
 ---
@@ -32,12 +32,12 @@
 3. The editor contains a plain-text `<textarea>` and two buttons: "Save Note" and "Cancel". Cancel closes the editor without saving and without confirmation.
 4. Clicking "Save Note" submits `POST /entries/annotate`.
 5. The server derives `userId` from the JWT `sub` claim — never from the request body.
-6. The server computes `entryId = ${date}_${sha256(contentRef).slice(0, 16)}` where `date` is the client-supplied local date (see request body). This is deterministic and enables find-or-create without a prior read in the happy path.
+6. The server computes `entryId = ${date}_${sha256(contentRef).slice(0, 16)}` where `date` is the client-supplied local date (see request body). This is deterministic and enables find-or-create without a prior read in the happy path. For `contentType: "book"`, `contentRef` must equal `content/books/<bookId>.json`, where `<bookId>` is 64 lowercase hex characters. The existing rule that `contentRef` starts with `content/` still applies to every content type.
 7. The entry file at `users/<userId>/entries/<entryId>.json` is written with a conditional PUT:
    - If the file does not exist: `If-None-Match: *`
    - If the file exists: `If-Match: <current ETag>` — re-read to get the ETag first
    On 412 conflict, the Lambda re-reads the latest entry, appends the new annotation to the existing `annotations[]`, and retries with the fresh ETag. Max 3 retries with exponential backoff (100ms, 200ms, 400ms). On 4th failure, return 409 `WRITE_CONFLICT`.
-8. The annotation stored is `{ blockId, text, createdAt }`. `blockId` is the verse `number` (1-indexed, scripture) or paragraph `index` (0-indexed, article). `createdAt` is server-assigned ISO 8601.
+8. The annotation stored is `{ blockId, text, createdAt }`. `blockId` is the verse `number` (1-indexed, scripture), the paragraph `index` (0-indexed, article), or, for `contentType: "book"`, the paragraph `index` (0-based) across the whole book (`paragraphs[i].index`). `createdAt` is server-assigned ISO 8601.
 9. After writing the entry, the Lambda updates `users/<userId>/index.json` (UserIndex) using the same conditional write + retry pattern.
 10. The SPA renders today's saved annotations inline below their respective blocks immediately after a successful 200 response. The editor closes.
 11. Annotations from prior journal entries for the same content are **not** shown during today's session (FR-44).
@@ -59,9 +59,9 @@ interface JournalEntry {
   date: string;            // YYYY-MM-DD (server local date in UTC)
   contentRef: string;      // full S3 key, e.g. "content/scripture/book-of-mormon/alma/32.json"
   contentTitle: string;    // captured at first annotation; e.g. "Alma 32" or article title
-  contentType: "scripture" | "article";
+  contentType: "scripture" | "article" | "book";
   annotations: Array<{
-    blockId: number;       // verse number (1-indexed) or paragraph index (0-indexed)
+    blockId: number;       // verse number (1-indexed, scripture), paragraph index (0-indexed, article), or paragraph index across the whole book (0-based, book)
     text: string;
     createdAt: string;     // ISO 8601, server-assigned
   }>;
@@ -78,7 +78,7 @@ interface UserIndex {
     date: string;           // YYYY-MM-DD
     contentRef: string;
     contentTitle: string;
-    contentType: "scripture" | "article";
+    contentType: "scripture" | "article" | "book";
     snippet: string;        // text of the first annotation, truncated to 200 chars
     noteCount: number;      // total annotations in this entry
   }>;                       // ordered newest-first
@@ -99,10 +99,10 @@ The `UserIndex` is updated on every successful annotation save. If the entry alr
 ```typescript
 {
   date: string;                // client's local date, YYYY-MM-DD (e.g. "2026-04-22")
-  contentRef: string;          // full S3 key — validated against known prefixes
-  contentTitle: string;        // provided by client from the loaded content
-  contentType: "scripture" | "article";
-  blockId: number;             // integer ≥ 0
+  contentRef: string;          // full S3 key — validated against known prefixes. For "book": content/books/<bookId>.json, bookId = 64 lowercase hex
+  contentTitle: string;        // provided by client from the loaded content (the book title for a book note)
+  contentType: "scripture" | "article" | "book";
+  blockId: number;             // integer ≥ 0; for "book", the 0-based paragraph index across the whole book
   text: string;                // min 1 non-whitespace character
 }
 ```
@@ -144,6 +144,7 @@ Zod constraint on `date`: `z.string().regex(/^\d{4}-\d{2}-\d{2}$/)`. The server 
 | 401 during save (expired token) | Note text stored in `sessionStorage["pendingNote"]`; redirect to login; restored on return |
 | Entry write succeeds but UserIndex update fails (412 × 3) | Entry annotation is durable. UserIndex failure is logged. Dashboard may be temporarily stale (entry is still accessible by direct URL). |
 | `contentRef` points to a path the user should not access (e.g., another user's private content) | 422 `VALIDATION_ERROR` — `contentRef` must match `content/*` (shared) only in Phase 1 |
+| `contentType` is `"book"` and `contentRef` is not `content/books/<bookId>.json` with `<bookId>` 64 lowercase hex | 422 `VALIDATION_ERROR` |
 
 ---
 
@@ -172,6 +173,7 @@ Zod constraint on `date`: `z.string().regex(/^\d{4}-\d{2}-\d{2}$/)`. The server 
 - [ ] `userId` is derived from JWT `sub` — the request body contains no userId field.
 - [ ] Annotation text does not appear in CloudWatch logs.
 - [ ] `contentRef` with a `users/<otherId>/` prefix returns 422.
+- [ ] `POST /entries/annotate` with `contentType: "book"` and a `contentRef` that is not `content/books/<bookId>.json` returns 422.
 
 ### Edge Cases
 
