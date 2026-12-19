@@ -9,11 +9,20 @@ import type { Book, BookIndex, ReadingPosition } from "../books/types";
 
 const BOOK_INDEX_URL = "/content/books/index.json";
 
+/**
+ * CloudFront's SPA fallback answers a missing S3 object with HTTP 200 and
+ * `index.html`. That is the shelf's empty state, same as a raw 404.
+ */
+function isSpaFallback(res: Response): boolean {
+  return (res.headers.get("content-type") ?? "").includes("text/html");
+}
+
 /** Index from the content cache; a missing object is the shelf's empty state. */
 async function fetchBookIndex(): Promise<BookIndex> {
   const res = await fetch(BOOK_INDEX_URL);
   if (res.status === 404) return { books: [] };
   if (!res.ok) throw new Error(`Failed to load book index: HTTP ${res.status}`);
+  if (isSpaFallback(res)) return { books: [] };
   let raw: unknown;
   try {
     raw = await res.json();
@@ -50,6 +59,7 @@ async function fetchBook(bookId: string): Promise<Book | null> {
   const res = await fetch(`/content/books/${bookId}.json`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Failed to load book: HTTP ${res.status}`);
+  if (isSpaFallback(res)) return null;
   return (await res.json()) as Book;
 }
 
