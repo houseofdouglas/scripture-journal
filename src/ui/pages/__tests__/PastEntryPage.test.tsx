@@ -90,6 +90,11 @@ describe("PastEntryPage block excerpts (FR-24)", () => {
   it("prefixes a table block excerpt with 'Table: '", async () => {
     renderPage(makeEntry([2]));
     expect(await screen.findByText("Table: Name Value Alpha 1")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /study today/i }).getAttribute("href")).toBe(
+      `/articles/${ARTICLE_ID}`
+    );
+    expect(screen.queryByRole("link", { name: "¶ 3" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Rich Post" })).toBeNull();
   });
 
   it("shows a figure block excerpt as 'Figure: <caption>'", async () => {
@@ -101,5 +106,78 @@ describe("PastEntryPage block excerpts (FR-24)", () => {
     renderPage(makeEntry([0, 1]));
     expect(await screen.findByText("Legacy paragraph without kind.")).toBeTruthy();
     expect(screen.getByText("Overview")).toBeTruthy();
+  });
+});
+
+const BOOK_ID = "d".repeat(64);
+const BOOK_REF = `content/books/${BOOK_ID}.json`;
+
+function makeBookEntry(): JournalEntry {
+  return {
+    entryId: "2026-12-18_fedcba9876543210",
+    userId: "00000000-0000-4000-8000-000000000000",
+    date: "2026-12-18",
+    contentRef: BOOK_REF,
+    contentTitle: "Stored title",
+    contentType: "book",
+    projectId: "personal",
+    annotations: [
+      { blockId: 2, text: "Note on the third paragraph", createdAt: "2026-12-18T12:00:00.000Z" },
+      { blockId: 0, text: "Note on the first paragraph", createdAt: "2026-12-18T12:05:00.000Z" },
+    ],
+    updatedAt: "2026-12-18T12:05:00.000Z",
+  };
+}
+
+describe("PastEntryPage book notes", () => {
+  it("links the book title and paragraph labels, and sends Study Today to the reader", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            title: "Emma",
+            paragraphs: [
+              { index: 0, text: "Emma Woodhouse" },
+              { index: 2, text: "A very fine day" },
+            ],
+          }),
+      })
+    );
+
+    renderPage(makeBookEntry());
+
+    const title = await screen.findByRole("link", { name: "Stored title" });
+    expect(title.getAttribute("href")).toBe(`/books/${BOOK_ID}?paragraph=2`);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(`/${BOOK_REF}`);
+    expect(screen.getByRole("link", { name: "¶ 3" }).getAttribute("href")).toBe(
+      `/books/${BOOK_ID}?paragraph=2`
+    );
+    expect(screen.getByRole("link", { name: "¶ 1" }).getAttribute("href")).toBe(
+      `/books/${BOOK_ID}?paragraph=0`
+    );
+    expect(screen.getByRole("link", { name: /study today/i }).getAttribute("href")).toBe(
+      `/books/${BOOK_ID}`
+    );
+    expect(await screen.findByText("A very fine day")).toBeTruthy();
+    expect(screen.getByText("Emma Woodhouse")).toBeTruthy();
+  });
+
+  it("keeps the stored title when the book file cannot be loaded", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, json: () => Promise.resolve({}) })
+    );
+
+    renderPage(makeBookEntry());
+
+    const title = await screen.findByRole("link", { name: "Stored title" });
+    expect(title.getAttribute("href")).toBe(`/books/${BOOK_ID}?paragraph=2`);
+    expect(screen.queryByText(/book not found/i)).toBeNull();
+    expect(screen.queryByText(/content not found/i)).toBeNull();
+    expect(screen.queryByText(/article not found/i)).toBeNull();
+    expect(screen.queryByText("Emma Woodhouse")).toBeNull();
   });
 });

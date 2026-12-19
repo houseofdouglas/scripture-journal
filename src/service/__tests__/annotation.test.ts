@@ -115,6 +115,96 @@ describe("annotate()", () => {
     await expect(annotate(USER_ID, BASE_REQUEST)).rejects.toThrow(WriteConflictError);
   });
 
+  it("accepts an article note with an article contentRef", async () => {
+    const request = {
+      ...BASE_REQUEST,
+      contentType: "article" as const,
+      contentRef: `content/articles/${"a".repeat(64)}.json`,
+      contentTitle: "A talk",
+    };
+    const annotation = { blockId: 5, text: "A talk note.", createdAt: "2026-04-22T10:00:00Z" };
+    mockAppendAnnotation.mockResolvedValue({
+      entry: { ...fakeEntry([annotation]), ...request },
+      annotation,
+    });
+
+    const result = await annotate(USER_ID, request);
+
+    expect(result.noteCount).toBe(1);
+    expect(mockAppendAnnotation).toHaveBeenCalledWith(
+      USER_ID,
+      expect.any(String),
+      expect.objectContaining({ blockId: 5 }),
+      expect.objectContaining({ contentType: "article", contentRef: request.contentRef })
+    );
+  });
+
+  it("accepts a book note whose contentRef is a book key and whose blockId is a paragraph index", async () => {
+    const bookRef = `content/books/${"b".repeat(64)}.json`;
+    const request = {
+      ...BASE_REQUEST,
+      contentType: "book" as const,
+      contentRef: bookRef,
+      contentTitle: "Emma",
+      blockId: 0,
+    };
+    mockAppendAnnotation.mockImplementation(async (_uid, _eid, saved) => ({
+      entry: {
+        ...fakeEntry([saved]),
+        contentRef: bookRef,
+        contentTitle: "Emma",
+        contentType: "book" as const,
+      },
+      annotation: saved,
+    }));
+
+    const result = await annotate(USER_ID, request);
+
+    expect(result.annotation.blockId).toBe(0);
+    expect(mockAppendAnnotation).toHaveBeenCalledWith(
+      USER_ID,
+      expect.any(String),
+      expect.objectContaining({ blockId: 0 }),
+      expect.objectContaining({ contentType: "book", contentRef: bookRef })
+    );
+  });
+
+  it.each([
+    `content/articles/${"a".repeat(64)}.json`,
+    `content/books/${"A".repeat(64)}.json`,
+    `content/books/${"a".repeat(63)}.json`,
+    "content/books/not-a-book.json",
+  ])("throws ValidationError for a book note with contentRef %s", async (contentRef) => {
+    await expect(
+      annotate(USER_ID, { ...BASE_REQUEST, contentType: "book", contentRef, contentTitle: "Emma" })
+    ).rejects.toThrow(ValidationError);
+    expect(mockAppendAnnotation).not.toHaveBeenCalled();
+  });
+
+  it("throws ValidationError when a book blockId is not a 0-based paragraph index", async () => {
+    const bookRef = `content/books/${"b".repeat(64)}.json`;
+    await expect(
+      annotate(USER_ID, {
+        ...BASE_REQUEST,
+        contentType: "book",
+        contentRef: bookRef,
+        blockId: -1,
+      })
+    ).rejects.toThrow(ValidationError);
+    expect(mockAppendAnnotation).not.toHaveBeenCalled();
+  });
+
+  it("keeps the shared-content error for a book note that uses a user path", async () => {
+    const err: unknown = await annotate(USER_ID, {
+      ...BASE_REQUEST,
+      contentType: "book",
+      contentRef: "users/other-user-id/entries/something.json",
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ValidationError);
+    expect((err as ValidationError).fields.contentRef).toContain("content/");
+    expect(mockAppendAnnotation).not.toHaveBeenCalled();
+  });
+
   it("passes the caller userId to appendAnnotation (not from request body)", async () => {
     const annotation = { blockId: 5, text: "Note.", createdAt: "2026-04-22T10:00:00Z" };
     mockAppendAnnotation.mockResolvedValue({ entry: fakeEntry([annotation]), annotation });

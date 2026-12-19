@@ -103,6 +103,14 @@ export function Nav() {
               Browse Articles
             </NavLink>
             <NavLink
+              to="/books"
+              className={({ isActive }) =>
+                isActive ? "font-semibold text-gray-900 dark:text-gray-100" : "hover:text-gray-900 dark:hover:text-gray-100"
+              }
+            >
+              Books
+            </NavLink>
+            <NavLink
               to="/import"
               className={({ isActive }) =>
                 isActive ? "font-semibold text-gray-900 dark:text-gray-100" : "hover:text-gray-900 dark:hover:text-gray-100"
@@ -250,6 +258,15 @@ export function Nav() {
               }
             >
               Browse Articles
+            </NavLink>
+            <NavLink
+              to="/books"
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                isActive ? "font-semibold text-gray-900 dark:text-gray-100" : "hover:text-gray-900 dark:hover:text-gray-100"
+              }
+            >
+              Books
             </NavLink>
             <NavLink
               to="/import"

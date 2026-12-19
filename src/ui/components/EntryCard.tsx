@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import type { UserIndexEntry } from "../../types";
+import type { ContentType, UserIndexEntry } from "../../types";
 import type { Project } from "../../types";
 
 interface Props {
@@ -42,14 +42,16 @@ export function EntryCard({ entry, date, showProject }: Props) {
   );
 }
 
-export function TypeBadge({ type }: { type: "scripture" | "article" }) {
+const TYPE_BADGE_CLASS: Record<ContentType, string> = {
+  scripture: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300",
+  article: "bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300",
+  book: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300",
+};
+
+export function TypeBadge({ type }: { type: ContentType }) {
   return (
     <span
-      className={`rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${
-        type === "scripture"
-          ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300"
-          : "bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300"
-      }`}
+      className={`rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${TYPE_BADGE_CLASS[type]}`}
     >
       {type}
     </span>

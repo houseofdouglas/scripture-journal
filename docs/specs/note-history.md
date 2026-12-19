@@ -2,7 +2,7 @@
 
 **Status**: APPROVED
 **Created**: 2026-08-26
-**Last Updated**: 2026-08-26
+**Last Updated**: 2026-12-18 (book content type)
 **Related Specs**: [annotation](annotation.md), [dashboard](dashboard.md), [scripture-browsing](scripture-browsing.md), [browse-articles](browse-articles.md)
 
 ---
@@ -66,8 +66,8 @@
     - a header with the full date label (`Wednesday, August 12, 2026`) and the note count;
     - the project name, when the user has more than one project;
     - every annotation in `entry.annotations`, in stored order, each as: a block label, the note's local time (`h:mm a`), and the **full** note text (never truncated) in sans-serif;
-    - a footer link `Open full entry →` to `/entries/<entryId>`.
-21. The block label is `Verse {blockId}` for `contentType: "scripture"` and `¶ {blockId + 1}` for `contentType: "article"` — matching `PastEntryPage`'s existing labels.
+    - a footer link `Open full entry →` to `/entries/<entryId>`. For a book entry, that footer link and any other link to the entry's content go to `/books/<bookId>?paragraph=<blockId>` (the entry's first annotation's `blockId` for the entry-level link; each note's own `blockId` for its block label). A book annotation shown in the modal navigates to the reader instead of scrolling. The note-history rail and jump-to-block (FR 6–18, 26–30) are not added to the book reader.
+21. The block label is `Verse {blockId}` for `contentType: "scripture"` and `¶ {blockId + 1}` for `contentType: "article"` and for `contentType: "book"` — matching `PastEntryPage`'s labels.
 22. All dates rendered from a `YYYY-MM-DD` string MUST be constructed component-wise (`new Date(y, m - 1, d)`), never by passing the string to `new Date()`, which parses as UTC midnight and renders as the previous day in negative-offset timezones.
 23. While the entry loads, the modal shows a skeleton. On failure it shows `Couldn't load this entry.` plus the `Open full entry →` link as an escape hatch.
 24. Modal accessibility: `role="dialog"`, `aria-modal="true"`, labelled by its date header. On open, focus moves into the dialog; focus is trapped within it; `Escape` and a backdrop click both close it; on close, focus returns to the rail row that opened it. Background scroll is locked while open.
@@ -96,7 +96,7 @@ The feature reads two existing shapes, both defined in `src/types/annotation.ts`
 | `entryId` | `string` | Modal fetch key and `/entries/<entryId>` link |
 | `date` | `string` (`YYYY-MM-DD`) | Row date label; today-exclusion filter |
 | `contentRef` | `string` | Match against the current page's contentRef |
-| `contentType` | `"scripture" \| "article"` | Block label form; scroll selector |
+| `contentType` | `"scripture" \| "article" \| "book"` | Block label form. Scripture and article scroll to the block; a book annotation navigates to the reader |
 | `projectId` | `string` | Project badge (default `"personal"`) |
 | `snippet` | `string` (≤200) | Row preview, truncated to 100 chars for display |
 | `noteCount` | `number` | Row note count |
@@ -161,6 +161,7 @@ Reads (both CloudFront-cached S3 GETs, already in use elsewhere in the app):
 - [ ] Closing the modal leaves the reader's scroll position in the chapter unchanged.
 - [ ] Clicking a note's `Verse 12` label closes the modal, scrolls verse 12 into view, and flashes a highlight that clears within 2s leaving no residual style.
 - [ ] On an article, block labels read `¶ 4` and the scroll targets `[data-paragraph-index="3"]`.
+- [ ] On a book entry, block labels read `¶ {blockId + 1}` and link to `/books/<bookId>?paragraph=<blockId>`; the modal navigates to the reader instead of scrolling.
 - [ ] The chapter's own reading experience is unchanged: `+` on hover, inline editor, inline saved notes for today all behave exactly as before.
 - [ ] Only one network request for `index.json` is made when navigating Dashboard → chapter within the `staleTime` window (shared cache).
 

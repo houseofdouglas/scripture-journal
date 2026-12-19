@@ -8,6 +8,7 @@
  */
 
 import { clearStoredSession, loginUrl } from "./auth-context";
+import type { ImportResult, ReadingPosition, UploadUrlResult } from "./books/types";
 
 const BASE = "/api";
 
@@ -73,3 +74,57 @@ export const apiClient = {
   post: <T>(path: string, body: unknown) => request<T>("POST", path, body),
   get: <T>(path: string) => request<T>("GET", path),
 };
+
+// ---------------------------------------------------------------------------
+// Books (spec: book-rsvp-reader). Reading positions go through the API, never
+// the content cache (ADR 2026-12-18).
+// ---------------------------------------------------------------------------
+
+export async function getBookUploadUrl(): Promise<UploadUrlResult> {
+  const res = await request<{ data: UploadUrlResult }>("POST", "/books/import/upload-url");
+  return res.data;
+}
+
+/** PUTs the file straight to temporary storage; the file never passes through the API. */
+export async function uploadBookFile(uploadUrl: string, file: File): Promise<void> {
+  const response = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": "text/plain" },
+    body: file,
+  });
+  if (!response.ok) {
+    throw new Error(`Book upload failed: HTTP ${response.status}`);
+  }
+}
+
+export async function importBook(key: string, fileName: string): Promise<ImportResult> {
+  const res = await request<{ data: ImportResult }>("POST", "/books/import", { key, fileName });
+  return res.data;
+}
+
+export async function getBookReadingPositions(): Promise<ReadingPosition[]> {
+  const res = await request<{ data: { positions: ReadingPosition[] } }>("GET", "/books/reading");
+  return res.data.positions;
+}
+
+/** `null` is a confirmed absence: the user has no saved position for the book. */
+export async function getBookPosition(bookId: string): Promise<ReadingPosition | null> {
+  const res = await request<{ data: ReadingPosition | null }>("GET", `/books/${bookId}/position`);
+  return res.data;
+}
+
+export async function putBookPosition(
+  bookId: string,
+  body: { wordIndex: number; wpm: number; wordsInFlash: number }
+): Promise<ReadingPosition> {
+  const res = await request<{ data: ReadingPosition }>("PUT", `/books/${bookId}/position`, body);
+  return res.data;
+}
+
+export async function hideBook(bookId: string): Promise<void> {
+  await request<unknown>("POST", `/books/${bookId}/hide`);
+}
+
+export async function restoreBook(bookId: string): Promise<void> {
+  await request<unknown>("POST", `/books/${bookId}/restore`);
+}

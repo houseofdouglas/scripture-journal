@@ -1,9 +1,9 @@
 import crypto from "crypto";
-import { JournalEntrySchema, UserIndexSchema } from "../types";
+import { JournalEntrySchema, UserIndexSchema, bookNoteFieldErrors } from "../types";
 import type { JournalEntry, UserIndex, Annotation, ContentType } from "../types";
 import { getObject } from "./s3-client";
 import { conditionalWrite } from "./conditional-write";
-import { WriteConflictError } from "./errors";
+import { InvalidNoteError, WriteConflictError } from "./errors";
 import { log } from "../lib/log";
 
 // ── Key helpers ───────────────────────────────────────────────────────────────
@@ -74,6 +74,11 @@ export async function appendAnnotation(
   annotation: Annotation,
   meta: ContentMeta
 ): Promise<{ entry: JournalEntry; annotation: Annotation }> {
+  const violations = bookNoteFieldErrors(meta.contentType, meta.contentRef, annotation.blockId);
+  if (Object.keys(violations).length > 0) {
+    throw new InvalidNoteError(violations);
+  }
+
   const now = annotation.createdAt;
 
   const updatedEntry = await conditionalWrite<JournalEntry>(

@@ -2,7 +2,7 @@
 
 **Status**: APPROVED
 **Created**: 2026-04-22
-**Last Updated**: 2026-04-22
+**Last Updated**: 2026-12-18 (book content type)
 **Related Specs**: annotation, auth
 
 ---
@@ -30,8 +30,8 @@
 
 1. The dashboard reads `users/<userId>/index.json` (UserIndex) from CloudFront. No Lambda is involved in rendering the dashboard.
 2. The entry list is rendered from `UserIndex.entries` (newest-first order).
-3. **Single-entry days**: a full card showing date, content type badge (`SCRIPTURE` or `ARTICLE`), content title, snippet (first annotation text, up to 200 chars), and note count.
-4. **Multi-entry days (≥ 2 entries)**: a grouped date header ("April 22, 2026 · 3 entries") followed by one compact row per entry showing content type badge, content title, and note count — no snippet text.
+3. **Single-entry days**: a full card showing date, content type badge (`SCRIPTURE`, `ARTICLE`, or `BOOK`), content title, snippet (first annotation text, up to 200 chars), and note count. A book entry's content title is the book's title, read from `content/books/<bookId>.json`. If that file cannot be read, the card keeps the title stored on the entry, as an article card keeps its stored title.
+4. **Multi-entry days (≥ 2 entries)**: a grouped date header ("April 22, 2026 · 3 entries") followed by one compact row per entry showing content type badge, content title, and note count — no snippet text. A book row uses the same book title as the full card.
 5. Clicking any entry card or compact row navigates to `/entries/<entryId>`.
 6. The calendar (FR-70) renders the current month. Days with ≥ 1 entry are visually marked (dot or highlight). Clicking a marked day scrolls to or filters the entry list to show that date's entries; clicking elsewhere on the calendar or the same day again clears the filter.
 7. A loading skeleton is shown while `index.json` fetches from CloudFront.
@@ -41,7 +41,7 @@
    - Content is rendered read-only: no "+" icons, no inline editor.
    - That entry's `annotations[]` are rendered inline below their respective blocks using the same visual style as a live session (serif content, sans-serif notes) but with a muted/desaturated palette and a lighter left border.
    - A "Past Entry" banner at the top of the content area states the session date.
-   - A "Study Today →" button (in the banner and at the bottom of the content) navigates to the live content page (`/scripture/…` or `/articles/<articleId>`), starting a fresh today's session.
+   - A "Study Today →" button (in the banner and at the bottom of the content) navigates to the live content page (`/scripture/…` or `/articles/<articleId>`), starting a fresh today's session. For a book entry, "Study Today →" navigates to `/books/<bookId>`. The entry's content link and each note's block label (`¶ {blockId + 1}`) point to `/books/<bookId>?paragraph=<blockId>` (the entry link uses the first annotation's `blockId`).
 10. The back link in the Past Entry View reads "← Dashboard" when entered from the entry list, or "← April 22, 2026" when entered from a calendar day selection.
 
 ---
@@ -52,7 +52,7 @@ Reads from `UserIndex` (defined in the annotation spec). No writes from the dash
 
 Past Entry View additionally reads:
 - `users/<userId>/entries/<entryId>.json` — the `JournalEntry`
-- The content file at `entry.contentRef` — `ScriptureChapter` or `Article`
+- The content file at `entry.contentRef` — `ScriptureChapter`, `Article`, or `Book`
 
 All reads are CloudFront-cached S3 GETs. No Lambda involved.
 
@@ -78,12 +78,13 @@ All reads are CloudFront-cached S3 GETs. No Lambda involved.
 - [ ] Dashboard renders within 500ms at p95 (UserIndex from CloudFront cache).
 - [ ] A day with one entry shows a full card with snippet text.
 - [ ] A day with two or more entries shows a grouped date header and compact rows with no snippet.
-- [ ] Content type badge (`SCRIPTURE` / `ARTICLE`) appears on all cards and rows.
+- [ ] Content type badge (`SCRIPTURE` / `ARTICLE` / `BOOK`) appears on all cards and rows.
 - [ ] Clicking an entry card navigates to `/entries/<entryId>`.
 - [ ] Past Entry View renders content at the exact `contentRef` version stored in the entry.
 - [ ] That entry's annotations are shown inline; no "+" icons are present.
 - [ ] The "Past Entry" banner states the session date.
 - [ ] "Study Today →" navigates to the live content page.
+- [ ] A book entry card shows the book title. In the past-entry view, the content link and block labels (`¶ {blockId + 1}`) point to `/books/<bookId>?paragraph=<blockId>`, and "Study Today →" navigates to `/books/<bookId>`.
 - [ ] Calendar marks the correct days; clicking a marked day filters the entry list to that date.
 
 ### Empty State

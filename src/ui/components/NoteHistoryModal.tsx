@@ -3,13 +3,22 @@ import { Link } from "react-router-dom";
 import { useJournalEntry } from "../lib/queries/entry";
 import { useProjects } from "../lib/queries/projects";
 import { formatFullDateLabel, formatNoteCount, blockLabel } from "../lib/note-history";
+import { bookParagraphPath, bookReaderPath } from "../lib/book-content";
 import { scrollToBlock } from "../lib/block-scroll";
-import type { ContentType } from "../../types";
+import type { ContentType, JournalEntry } from "../../types";
 
 interface Props {
   entryId: string;
   contentType: ContentType;
   onClose: () => void;
+}
+
+/** Entry-level book link: the first annotation's paragraph, or the reader when the entry has none. */
+function bookEntryHref(contentType: ContentType, entry: JournalEntry): string | null {
+  if (contentType !== "book") return null;
+  const firstBlockId = entry.annotations[0]?.blockId;
+  if (firstBlockId === undefined) return bookReaderPath(entry.contentRef);
+  return bookParagraphPath(entry.contentRef, firstBlockId);
 }
 
 const FOCUSABLE_SELECTOR =
@@ -119,26 +128,43 @@ export function NoteHistoryModal({ entryId, contentType, onClose }: Props) {
             </p>
 
             <div className="space-y-4">
-              {entry.annotations.map((annotation, i) => (
-                <div key={i}>
-                  <button
-                    type="button"
-                    onClick={() => handleBlockClick(annotation.blockId)}
-                    className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
-                  >
-                    {blockLabel(contentType, annotation.blockId)}
-                  </button>
-                  <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
-                    {new Date(annotation.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-                  </span>
-                  <p className="mt-1 text-sm text-gray-800 dark:text-gray-200">{annotation.text}</p>
-                </div>
-              ))}
+              {entry.annotations.map((annotation, i) => {
+                const label = blockLabel(contentType, annotation.blockId);
+                const bookHref =
+                  contentType === "book"
+                    ? bookParagraphPath(entry.contentRef, annotation.blockId)
+                    : null;
+                return (
+                  <div key={i}>
+                    {bookHref ? (
+                      <Link
+                        to={bookHref}
+                        onClick={onClose}
+                        className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                      >
+                        {label}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleBlockClick(annotation.blockId)}
+                        className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                      >
+                        {label}
+                      </button>
+                    )}
+                    <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
+                      {new Date(annotation.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                    </span>
+                    <p className="mt-1 text-sm text-gray-800 dark:text-gray-200">{annotation.text}</p>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="mt-5 border-t border-gray-100 pt-3 dark:border-gray-800">
               <Link
-                to={`/entries/${entryId}`}
+                to={bookEntryHref(contentType, entry) ?? `/entries/${entryId}`}
                 onClick={onClose}
                 className="text-xs text-blue-600 underline hover:no-underline dark:text-blue-400"
               >

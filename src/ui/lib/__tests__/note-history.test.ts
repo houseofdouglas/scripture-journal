@@ -119,4 +119,9 @@ describe("blockLabel()", () => {
   it("labels an article block by its 1-indexed paragraph number", () => {
     expect(blockLabel("article", 3)).toBe("¶ 4");
   });
+
+  it("labels a book paragraph the same way as an article", () => {
+    expect(blockLabel("book", 0)).toBe("¶ 1");
+    expect(blockLabel("book", 3)).toBe("¶ 4");
+  });
 });

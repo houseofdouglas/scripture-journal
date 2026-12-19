@@ -67,7 +67,7 @@ export function formatNoteCount(n: number): string {
   return `${n} ${n === 1 ? "note" : "notes"}`;
 }
 
-/** Formats a block label: `Verse 12` (scripture, 1-indexed) or `¶ 4` (article, 0-indexed). */
+/** Formats a block label: `Verse 12` (scripture, 1-indexed) or `¶ 4` (article or book, 0-indexed). */
 export function blockLabel(contentType: ContentType, blockId: number): string {
   return contentType === "scripture" ? `Verse ${blockId}` : `¶ ${blockId + 1}`;
 }
