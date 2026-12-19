@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { TypeBadge } from "./EntryCard";
-import { useDisplayedContentTitle } from "../lib/book-content";
 import type { UserIndexEntry, Project } from "../../types";
 
 interface Props {
@@ -41,7 +40,6 @@ function DayEntryRow({
   entry: UserIndexEntry;
   showProject?: Project[] | undefined;
 }) {
-  const title = useDisplayedContentTitle(entry);
   const projectName = showProject?.find(
     (p) => p.projectId === (entry.projectId ?? "personal")
   )?.name;
@@ -54,7 +52,7 @@ function DayEntryRow({
       >
         <div className="flex items-center gap-3">
           <TypeBadge type={entry.contentType} />
-          <span className="text-sm font-medium text-gray-800 dark:text-gray-200">{title}</span>
+          <span className="text-sm font-medium text-gray-800 dark:text-gray-200">{entry.contentTitle}</span>
           {projectName && (
             <span className="rounded-full border border-gray-200 px-2 py-0.5 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
               {projectName}

@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import type { ReactElement } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { UserIndexEntry } from "../../../types";
 import { EntryCard } from "../EntryCard";
 import { EntryDayGroup } from "../EntryDayGroup";
@@ -25,13 +24,8 @@ function entry(overrides: Partial<UserIndexEntry> = {}): UserIndexEntry {
   };
 }
 
-function renderWithClient(ui: ReactElement) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>{ui}</MemoryRouter>
-    </QueryClientProvider>
-  );
+function renderCard(ui: ReactElement) {
+  return render(<MemoryRouter>{ui}</MemoryRouter>);
 }
 
 beforeEach(() => {
@@ -45,44 +39,26 @@ afterEach(() => {
 });
 
 describe("entry card book titles", () => {
-  it("shows the book title loaded from the book JSON", async () => {
-    vi.mocked(fetch).mockResolvedValue({
-      ok: true,
-      json: async () => ({ title: "Pride and Prejudice" }),
-    } as Response);
+  it("shows the stored book title without downloading the book", () => {
+    renderCard(<EntryCard entry={entry({ contentTitle: "Pride and Prejudice" })} date="2026-12-18" />);
 
-    renderWithClient(<EntryCard entry={entry()} date="2026-12-18" />);
-
-    expect(await screen.findByRole("heading", { name: "Pride and Prejudice" })).toBeTruthy();
-    expect(fetch).toHaveBeenCalledWith(`/${BOOK_REF}`);
+    expect(screen.getByRole("heading", { name: "Pride and Prejudice" })).toBeTruthy();
     expect(screen.getByText("book")).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("shows a book title that contains markup as text", async () => {
-    vi.mocked(fetch).mockResolvedValue({
-      ok: true,
-      json: async () => ({ title: "<script>alert(1)</script>" }),
-    } as Response);
+  it("shows a book title that contains markup as text", () => {
+    const { container } = renderCard(
+      <EntryCard entry={entry({ contentTitle: "<script>alert(1)</script>" })} date="2026-12-18" />
+    );
 
-    const { container } = renderWithClient(<EntryCard entry={entry()} date="2026-12-18" />);
-
-    expect(await screen.findByRole("heading", { name: "<script>alert(1)</script>" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "<script>alert(1)</script>" })).toBeTruthy();
     expect(container.querySelector("script")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("keeps the stored title when the book file cannot be loaded", async () => {
-    vi.mocked(fetch).mockResolvedValue({ ok: false } as Response);
-
-    renderWithClient(<EntryCard entry={entry({ contentTitle: "Pride and Prejudice" })} date="2026-12-18" />);
-
-    expect(await screen.findByRole("heading", { name: "Pride and Prejudice" })).toBeTruthy();
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
-    expect(screen.queryByText(/not found/i)).toBeNull();
-    expect(screen.queryByText(/couldn't/i)).toBeNull();
-  });
-
-  it("shows a stored article title without fetching the article", async () => {
-    renderWithClient(
+  it("shows a stored article title without fetching the article", () => {
+    renderCard(
       <EntryCard
         entry={entry({
           contentType: "article",
@@ -94,18 +70,14 @@ describe("entry card book titles", () => {
     );
 
     expect(screen.getByRole("heading", { name: "A talk" })).toBeTruthy();
-    await waitFor(() => expect(screen.getByText("article")).toBeTruthy());
+    expect(screen.getByText("article")).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("shows the book title on a compact day row", async () => {
-    vi.mocked(fetch).mockResolvedValue({
-      ok: true,
-      json: async () => ({ title: "Emma" }),
-    } as Response);
+  it("shows the stored book title on a compact day row without downloading the book", () => {
+    renderCard(<EntryDayGroup date="2026-12-18" entries={[entry({ contentTitle: "Emma" })]} />);
 
-    renderWithClient(<EntryDayGroup date="2026-12-18" entries={[entry({ contentTitle: "Stored title" })]} />);
-
-    expect(await screen.findByText("Emma")).toBeTruthy();
+    expect(screen.getByText("Emma")).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

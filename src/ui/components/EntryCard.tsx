@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import type { ContentType, UserIndexEntry } from "../../types";
 import type { Project } from "../../types";
-import { useDisplayedContentTitle } from "../lib/book-content";
 
 interface Props {
   entry: UserIndexEntry;
@@ -10,7 +9,6 @@ interface Props {
 }
 
 export function EntryCard({ entry, date, showProject }: Props) {
-  const title = useDisplayedContentTitle(entry);
   const projectName = showProject?.find(
     (p) => p.projectId === (entry.projectId ?? "personal")
   )?.name;
@@ -33,7 +31,7 @@ export function EntryCard({ entry, date, showProject }: Props) {
           <TypeBadge type={entry.contentType} />
         </div>
       </div>
-      <h3 className="mb-1 font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
+      <h3 className="mb-1 font-semibold text-gray-900 dark:text-gray-100">{entry.contentTitle}</h3>
       {entry.snippet && (
         <p className="mb-2 line-clamp-2 text-sm text-gray-600 dark:text-gray-400">{entry.snippet}</p>
       )}

@@ -3,18 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useJournalEntry } from "../lib/queries/entry";
 import { blockExcerpt } from "../lib/block-excerpt";
 import { blockLabel } from "../lib/note-history";
-import { bookParagraphPath, bookReaderPath, titleFromBookJson } from "../lib/book-content";
+import { bookParagraphPath, bookReaderPath } from "../lib/book-content";
 import { BlockKindSchema, type BlockKind, type ContentType } from "../../types";
 
 interface LoadedContent {
   blockMap: Map<number, string>;
-  /** Book title from the book file. Null for scripture and articles, and when a book title cannot be read. */
-  title: string | null;
 }
 
 /** Fetch the content JSON for a given contentRef path and return a blockId→text map. */
 async function fetchLoadedContent(contentRef: string, contentType: ContentType): Promise<LoadedContent> {
-  const empty: LoadedContent = { blockMap: new Map(), title: null };
+  const empty: LoadedContent = { blockMap: new Map() };
   const res = await fetch(`/${contentRef}`);
   if (!res.ok) return empty;
   const data = (await res.json()) as Record<string, unknown>;
@@ -22,23 +20,23 @@ async function fetchLoadedContent(contentRef: string, contentType: ContentType):
   if (contentType === "scripture") {
     const verses = data.verses as Array<{ number: number; text: string }> | undefined;
     verses?.forEach((v) => blockMap.set(v.number, v.text));
-    return { blockMap, title: null };
+    return { blockMap };
   }
   if (contentType === "book") {
-    return bookContent(data);
+    return { blockMap: bookParagraphMap(data) };
   }
   const paragraphs = Array.isArray(data.paragraphs) ? (data.paragraphs as unknown[]) : [];
   paragraphs.forEach((raw) => {
     const p = toExcerptBlock(raw);
     if (p) blockMap.set(p.index, blockExcerpt(p));
   });
-  return { blockMap, title: null };
+  return { blockMap };
 }
 
-/** Paragraph text and title from a parsed book file. */
-function bookContent(data: unknown): LoadedContent {
+/** Paragraph text from a parsed book file. The heading uses the stored contentTitle. */
+function bookParagraphMap(data: unknown): Map<number, string> {
   const blockMap = new Map<number, string>();
-  if (typeof data !== "object" || data === null) return { blockMap, title: null };
+  if (typeof data !== "object" || data === null) return blockMap;
   const paragraphs = "paragraphs" in data && Array.isArray(data.paragraphs) ? data.paragraphs : [];
   for (const raw of paragraphs) {
     if (typeof raw !== "object" || raw === null) continue;
@@ -47,7 +45,7 @@ function bookContent(data: unknown): LoadedContent {
     if (typeof index !== "number" || typeof text !== "string") continue;
     blockMap.set(index, text);
   }
-  return { blockMap, title: titleFromBookJson(data) };
+  return blockMap;
 }
 
 /**
@@ -96,7 +94,7 @@ export function PastEntryPage() {
   }
 
   const liveUrl = contentRefToRoute(entry.contentRef);
-  const displayTitle = entry.contentType === "book" && loaded?.title ? loaded.title : entry.contentTitle;
+  const displayTitle = entry.contentTitle;
   const firstBlockId = entry.annotations[0]?.blockId;
   const contentHref =
     entry.contentType === "book" && firstBlockId !== undefined

@@ -148,8 +148,10 @@ describe("PastEntryPage book notes", () => {
 
     renderPage(makeBookEntry());
 
-    const title = await screen.findByRole("link", { name: "Emma" });
+    const title = await screen.findByRole("link", { name: "Stored title" });
     expect(title.getAttribute("href")).toBe(`/books/${BOOK_ID}?paragraph=2`);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(`/${BOOK_REF}`);
     expect(screen.getByRole("link", { name: "¶ 3" }).getAttribute("href")).toBe(
       `/books/${BOOK_ID}?paragraph=2`
     );

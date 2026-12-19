@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { bookParagraphPath, bookReaderPath, titleFromBookJson } from "../book-content";
+import { bookParagraphPath, bookReaderPath } from "../book-content";
 
 const BOOK_ID = "a".repeat(64);
 const BOOK_REF = `content/books/${BOOK_ID}.json`;
@@ -15,20 +15,5 @@ describe("book content paths", () => {
     expect(bookReaderPath(`content/articles/${BOOK_ID}.json`)).toBeNull();
     expect(bookReaderPath(`content/books/${"A".repeat(64)}.json`)).toBeNull();
     expect(bookParagraphPath("content/scripture/book-of-mormon/alma/32.json", 1)).toBeNull();
-  });
-});
-
-describe("titleFromBookJson", () => {
-  it("reads a non-empty title", () => {
-    expect(titleFromBookJson({ title: "Emma" })).toBe("Emma");
-    expect(titleFromBookJson({ title: "  Emma  " })).toBe("Emma");
-  });
-
-  it("returns null when the title is missing", () => {
-    expect(titleFromBookJson(null)).toBeNull();
-    expect(titleFromBookJson({})).toBeNull();
-    expect(titleFromBookJson({ title: "" })).toBeNull();
-    expect(titleFromBookJson({ title: "   " })).toBeNull();
-    expect(titleFromBookJson({ title: 3 })).toBeNull();
   });
 });
