@@ -6,6 +6,7 @@ Specs are the source of truth. Code is derived from specs.
 
 | Spec | File | Summary |
 |------|------|---------|
+| Book Import & RSVP Reader | [book-rsvp-reader.md](book-rsvp-reader.md) | Import a Plain Text UTF-8 book (two-step presigned upload), shelf with progress and hide/restore, RSVP reader (1–4 words, 100–1000 wpm, fixed focus letter), paragraph notes as `contentType: "book"`, per-user reading position served by the API |
 | Scripture Browsing | [scripture-browsing.md](scripture-browsing.md) | Browse Standard Works (Work → Book → Chapter), read verse lists, prev/next chapter nav |
 
 ## Completed Specs
