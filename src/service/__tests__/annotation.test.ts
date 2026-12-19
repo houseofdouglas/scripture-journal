@@ -148,7 +148,6 @@ describe("annotate()", () => {
       contentTitle: "Emma",
       blockId: 0,
     };
-    const annotation = { blockId: 0, text: "Great verse.", createdAt: "2026-04-22T10:00:00Z" };
     mockAppendAnnotation.mockImplementation(async (_uid, _eid, saved) => ({
       entry: {
         ...fakeEntry([saved]),
@@ -196,17 +195,13 @@ describe("annotate()", () => {
   });
 
   it("keeps the shared-content error for a book note that uses a user path", async () => {
-    try {
-      await annotate(USER_ID, {
-        ...BASE_REQUEST,
-        contentType: "book",
-        contentRef: "users/other-user-id/entries/something.json",
-      });
-      expect.fail("expected ValidationError");
-    } catch (err) {
-      expect(err).toBeInstanceOf(ValidationError);
-      expect((err as ValidationError).fields.contentRef).toContain("content/");
-    }
+    const err: unknown = await annotate(USER_ID, {
+      ...BASE_REQUEST,
+      contentType: "book",
+      contentRef: "users/other-user-id/entries/something.json",
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ValidationError);
+    expect((err as ValidationError).fields.contentRef).toContain("content/");
     expect(mockAppendAnnotation).not.toHaveBeenCalled();
   });
 

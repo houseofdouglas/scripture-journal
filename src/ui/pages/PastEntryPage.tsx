@@ -40,8 +40,7 @@ function bookParagraphMap(data: unknown): Map<number, string> {
   const paragraphs = "paragraphs" in data && Array.isArray(data.paragraphs) ? data.paragraphs : [];
   for (const raw of paragraphs) {
     if (typeof raw !== "object" || raw === null) continue;
-    const index = "index" in raw ? raw.index : undefined;
-    const text = "text" in raw ? raw.text : undefined;
+    const { index, text } = raw as { index?: unknown; text?: unknown };
     if (typeof index !== "number" || typeof text !== "string") continue;
     blockMap.set(index, text);
   }
